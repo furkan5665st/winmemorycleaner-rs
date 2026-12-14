@@ -1,0 +1,10 @@
+/target/
+/target-verify/
+**/*.rs.bk
+*.pdb
+*.log
+*.user
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
