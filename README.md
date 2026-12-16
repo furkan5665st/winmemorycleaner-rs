@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/win-memory-cleaner.png" width="76" alt="Windows Memory Cleaner Logo" />
+
 # Windows Memory Cleaner — Rust
 
 **Native Rust rewrite of [WinMemoryCleaner](https://github.com/IgorMundstein/WinMemoryCleaner)**
@@ -10,9 +12,19 @@
 ![License](https://img.shields.io/badge/License-GPL--3.0-2ea44f)
 ![Size](https://img.shields.io/badge/Binary-7.7_MB-lightgrey)
 
+<br />
+
+<img src="docs/images/main-window.png" width="720" alt="Main Window (Dark Theme)" />
+
 </div>
 
 ---
+
+## Screenshots
+
+| Dark Theme | Light Theme | Compact Mode |
+| :---: | :---: | :---: |
+| <img src="docs/images/main-window.png" width="320" alt="Main Window Dark" /> | <img src="docs/images/main-window-light.png" width="320" alt="Main Window Light" /> | <img src="docs/images/compact-mode.png" width="240" alt="Compact Mode" /> |
 
 ## What it does
 

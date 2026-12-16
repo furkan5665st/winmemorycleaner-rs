@@ -113,7 +113,7 @@ pub fn run_gui(settings: Settings, os: OsVersion) -> Result<(), String> {
         .with_icon(Arc::new(icon_data))
         .with_decorations(false)
         .with_resizable(true)
-        .with_min_inner_size(egui::vec2(560.0, 360.0))
+        .with_min_inner_size(egui::vec2(380.0, 145.0))
         .with_inner_size(initial_size)
         .with_visible(!settings.start_minimized);
 
@@ -691,7 +691,7 @@ impl WinMemoryCleanerApp {
             });
 
             ui.horizontal(|ui| {
-                ui.label("🗚");
+                ui.label(RichText::new("Aa").strong());
                 let mut fs = self.settings.font_size.round() as i32;
                 let resp = ui.add(egui::Slider::new(&mut fs, 12..=18).integer());
                 if resp.changed() {
@@ -1266,13 +1266,13 @@ impl WinMemoryCleanerApp {
             );
         } else {
             let can_optimize = !self.os.clamp_areas(self.settings.memory_areas).is_empty();
-            if ui
-                .add_enabled(
-                    can_optimize,
-                    egui::Button::new(&self.loc.optimize).min_size(Vec2::new(full_w, btn_h)),
-                )
-                .clicked()
-            {
+            let clicked = ui
+                .add_enabled_ui(can_optimize, |ui| {
+                    ui.add_sized([full_w, btn_h], egui::Button::new(&self.loc.optimize))
+                        .clicked()
+                })
+                .inner;
+            if clicked {
                 self.trigger_optimize(OptimizationReason::Manual);
             }
         }
@@ -1419,69 +1419,152 @@ impl eframe::App for WinMemoryCleanerApp {
             .map(|s| s.is_optimizing)
             .unwrap_or(false);
 
-        let panel_frame = Frame::new()
-            .fill(to_color32(self.theme.primary_background))
-            .stroke(Stroke::new(1.0, to_color32(self.theme.primary_border)))
-            .inner_margin(10.0);
-
+        let bg = to_color32(self.theme.primary_background);
+        let border_col = to_color32(self.theme.primary_border);
         let scale = font_scale(self.settings.font_size);
-        let mut measured_height = 0.0_f32;
 
-        egui::CentralPanel::default()
-            .frame(panel_frame)
+        let header_resp = egui::Panel::top("wmc-header")
+            .show_separator_line(false)
+            .frame(Frame::new().fill(bg).inner_margin(egui::Margin {
+                left: 10,
+                right: 10,
+                top: 10,
+                bottom: 4,
+            }))
             .show(ui, |ui| {
-                let scroll_out = egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        // shortcut: egui does not mirror full RTL widget layouts automatically like WPF FlowDirection; Arabic/Hebrew/Persian text shapes cleanly while keeping standard two-column layout.
-                        let inner = ui.vertical(|ui| {
-                            ui.add_enabled_ui(!is_optimizing, |ui| {
-                                self.render_header(ui, &ctx);
-
-                                if !self.settings.compact_mode {
-                                    ui.add_space(6.0);
-                                    ui.columns(2, |cols| {
-                                        cols[0].vertical(|ui| {
-                                            self.render_settings_group(ui, &ctx);
-                                            ui.add_space(6.0);
-                                            self.render_memory_areas_group(ui);
-                                            if self.os.has_hotkey_manager {
-                                                ui.add_space(6.0);
-                                                self.render_hotkey_group(ui);
-                                            }
-                                        });
-                                        cols[1].vertical(|ui| {
-                                            self.render_tray_group(ui);
-                                            ui.add_space(6.0);
-                                            self.render_exclusion_group(ui);
-                                            ui.add_space(6.0);
-                                            self.render_auto_opt_group(ui);
-                                        });
-                                    });
-                                }
-                            });
-
-                            ui.add_space(6.0);
-                            self.render_footer(ui);
-                        });
-                        inner.response.rect.height()
-                    });
-                measured_height = scroll_out.inner;
+                ui.add_enabled_ui(!is_optimizing, |ui| {
+                    self.render_header(ui, &ctx);
+                });
             });
+
+        let footer_resp = egui::Panel::bottom("wmc-footer")
+            .show_separator_line(false)
+            .frame(Frame::new().fill(bg).inner_margin(egui::Margin {
+                left: 10,
+                right: 10,
+                top: 4,
+                bottom: 10,
+            }))
+            .show(ui, |ui| {
+                self.render_footer(ui);
+            });
+
+        let mut body_height = 0.0_f32;
+        let central_frame = if self.settings.compact_mode {
+            Frame::new().fill(bg)
+        } else {
+            Frame::new().fill(bg).inner_margin(egui::Margin {
+                left: 10,
+                right: 10,
+                top: 2,
+                bottom: 2,
+            })
+        };
+        egui::CentralPanel::default()
+            .frame(central_frame)
+            .show(ui, |ui| {
+                if !self.settings.compact_mode {
+                    let scroll_out = egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            // shortcut: egui does not mirror full RTL widget layouts automatically like WPF FlowDirection; Arabic/Hebrew/Persian text shapes cleanly while keeping standard two-column layout.
+                            let inner = ui.add_enabled_ui(!is_optimizing, |ui| {
+                                ui.columns(2, |cols| {
+                                    cols[0].vertical(|ui| {
+                                        self.render_settings_group(ui, &ctx);
+                                        ui.add_space(6.0);
+                                        self.render_memory_areas_group(ui);
+                                        if self.os.has_hotkey_manager {
+                                            ui.add_space(6.0);
+                                            self.render_hotkey_group(ui);
+                                        }
+                                    });
+                                    cols[1].vertical(|ui| {
+                                        self.render_tray_group(ui);
+                                        ui.add_space(6.0);
+                                        self.render_exclusion_group(ui);
+                                        ui.add_space(6.0);
+                                        self.render_auto_opt_group(ui);
+                                    });
+                                });
+                            });
+                            inner.response.rect.height()
+                        });
+                    body_height = scroll_out.inner;
+                }
+            });
+
+        paint_window_border_and_grip(
+            &ctx,
+            border_col,
+            to_color32(self.theme.secondary_disabled),
+            !self.settings.compact_mode,
+        );
+        if !self.show_reset_modal && !self.show_donate_modal {
+            handle_border_resize(&ctx);
+        }
 
         self.render_modals(&ctx);
 
-        if self.last_requested_size.is_none() && measured_height > 0.0 {
-            let target_w = target_window_size(
-                self.settings.compact_mode,
-                self.settings.show_virtual_memory,
-                scale,
-            )
-            .x;
-            let target_h = (measured_height + 22.0).ceil().clamp(160.0, 900.0);
-            let target = Vec2::new(target_w, target_h);
-            self.last_requested_size = Some(target);
-            ctx.send_viewport_cmd(ViewportCommand::InnerSize(target));
+        if self.last_requested_size.is_none() {
+            let min_size = if self.settings.compact_mode {
+                Vec2::new((380.0 * scale).round(), (160.0 * scale).round())
+            } else {
+                Vec2::new((560.0 * scale).round(), (360.0 * scale).round())
+            };
+            ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(min_size));
+
+            let header_h = header_resp.response.rect.height();
+            let footer_h = footer_resp.response.rect.height();
+            let raw_h = header_h
+                + footer_h
+                + if self.settings.compact_mode {
+                    18.0
+                } else {
+                    body_height + 24.0
+                };
+            if raw_h > 0.0 {
+                let max_h = ctx
+                    .input(|i| i.viewport().monitor_size)
+                    .map(|m| (m.y - 48.0).max(400.0))
+                    .unwrap_or(920.0);
+                let target_w = target_window_size(
+                    self.settings.compact_mode,
+                    self.settings.show_virtual_memory,
+                    scale,
+                )
+                .x;
+                let target_h = raw_h.ceil().clamp(min_size.y, max_h);
+                let target = Vec2::new(target_w, target_h);
+                if (ctx.content_rect().width() - target_w).abs() <= 20.0 {
+                    self.last_requested_size = Some(target);
+                }
+                if let (Some(monitor), Some(outer)) = ctx.input(|i| {
+                    let vp = i.viewport();
+                    (vp.monitor_size, vp.outer_rect)
+                }) {
+                    let clamped_x = outer
+                        .min
+                        .x
+                        .min((monitor.x - target_w - 12.0).max(0.0))
+                        .max(0.0);
+                    let clamped_y = outer
+                        .min
+                        .y
+                        .min((monitor.y - target_h - 48.0).max(0.0))
+                        .max(0.0);
+                    if (clamped_x - outer.min.x).abs() > 2.0
+                        || (clamped_y - outer.min.y).abs() > 2.0
+                    {
+                        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(egui::pos2(
+                            clamped_x, clamped_y,
+                        )));
+                    }
+                }
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(target));
+                ctx.request_repaint();
+                ctx.request_repaint_after(Duration::from_millis(60));
+            }
         }
     }
 
@@ -1736,11 +1819,114 @@ fn font_scale(font_size: f64) -> f32 {
 
 fn target_window_size(compact_mode: bool, show_virtual_memory: bool, scale: f32) -> Vec2 {
     if compact_mode {
-        let h = if show_virtual_memory { 235.0 } else { 155.0 };
+        let h = if show_virtual_memory { 258.0 } else { 180.0 };
         Vec2::new((420.0 * scale).round(), (h * scale).round())
     } else {
-        let h = if show_virtual_memory { 650.0 } else { 575.0 };
+        let h = if show_virtual_memory { 950.0 } else { 870.0 };
         Vec2::new((760.0 * scale).round(), (h * scale).round())
+    }
+}
+
+fn handle_border_resize(ctx: &egui::Context) {
+    let rect = ctx.content_rect();
+    let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
+        return;
+    };
+
+    const EDGE: f32 = 6.0;
+    const CORNER: f32 = 12.0;
+
+    let near_left = pos.x <= rect.left() + EDGE;
+    let near_right = pos.x >= rect.right() - EDGE;
+    let near_top = pos.y <= rect.top() + EDGE;
+    let near_bottom = pos.y >= rect.bottom() - EDGE;
+
+    let corner_left = pos.x <= rect.left() + CORNER;
+    let corner_right = pos.x >= rect.right() - CORNER;
+    let corner_top = pos.y <= rect.top() + CORNER;
+    let corner_bottom = pos.y >= rect.bottom() - CORNER;
+
+    let hit = if corner_left && corner_top && (near_left || near_top) {
+        Some((
+            egui::ResizeDirection::NorthWest,
+            egui::CursorIcon::ResizeNwSe,
+        ))
+    } else if corner_right && corner_top && (near_right || near_top) {
+        Some((
+            egui::ResizeDirection::NorthEast,
+            egui::CursorIcon::ResizeNeSw,
+        ))
+    } else if corner_left && corner_bottom && (near_left || near_bottom) {
+        Some((
+            egui::ResizeDirection::SouthWest,
+            egui::CursorIcon::ResizeNeSw,
+        ))
+    } else if corner_right && corner_bottom && (near_right || near_bottom) {
+        Some((
+            egui::ResizeDirection::SouthEast,
+            egui::CursorIcon::ResizeNwSe,
+        ))
+    } else if near_left {
+        Some((
+            egui::ResizeDirection::West,
+            egui::CursorIcon::ResizeHorizontal,
+        ))
+    } else if near_right {
+        Some((
+            egui::ResizeDirection::East,
+            egui::CursorIcon::ResizeHorizontal,
+        ))
+    } else if near_top {
+        Some((
+            egui::ResizeDirection::North,
+            egui::CursorIcon::ResizeVertical,
+        ))
+    } else if near_bottom {
+        Some((
+            egui::ResizeDirection::South,
+            egui::CursorIcon::ResizeVertical,
+        ))
+    } else {
+        None
+    };
+
+    if let Some((dir, icon)) = hit {
+        ctx.set_cursor_icon(icon);
+        if ctx.input(|i| i.pointer.button_pressed(PointerButton::Primary)) {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+        }
+    }
+}
+
+fn paint_window_border_and_grip(
+    ctx: &egui::Context,
+    border: Color32,
+    grip: Color32,
+    show_grip: bool,
+) {
+    let rect = ctx.content_rect();
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        Id::unique("wmc-window-border"),
+    ));
+    painter.rect_stroke(
+        rect.shrink(0.5),
+        0.0,
+        Stroke::new(1.0, border),
+        egui::StrokeKind::Inside,
+    );
+
+    if show_grip {
+        let br = rect.right_bottom();
+        for offset in [4.0_f32, 8.0, 12.0] {
+            painter.line_segment(
+                [
+                    egui::pos2(br.x - offset, br.y - 2.0),
+                    egui::pos2(br.x - 2.0, br.y - offset),
+                ],
+                Stroke::new(1.0, grip),
+            );
+        }
     }
 }
 
@@ -1804,9 +1990,14 @@ fn build_visuals(kind: ThemeKind, theme: &ThemePalette) -> Visuals {
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border2);
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, fg);
 
+    let inactive_border = match kind {
+        ThemeKind::Dark => border2,
+        ThemeKind::Light => Color32::from_gray(155),
+    };
+
     v.widgets.inactive.bg_fill = bg2;
     v.widgets.inactive.weak_bg_fill = bg2;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, border2);
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0, inactive_border);
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, fg);
 
     v.widgets.hovered.bg_fill = bg2;
@@ -1895,6 +2086,12 @@ fn render_memory_bar_group(
 fn paint_swatch(ui: &mut Ui, color: Color32, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     ui.painter().rect_filled(rect, 3.0, color);
+    ui.painter().rect_stroke(
+        rect,
+        3.0,
+        Stroke::new(1.0, Color32::from_rgba_unmultiplied(128, 128, 128, 96)),
+        egui::StrokeKind::Inside,
+    );
 }
 
 fn color_display_label(color: Rgba) -> String {
